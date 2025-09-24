@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="ko" class="h-full bg-emerald-50">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>농식품유통과 스케쥴 공유 | Realtime Calendar (Open Edit)</title>
+  <meta name="description" content="당진시청 농식품유통과 팀 스케줄 — 링크로 접속한 누구나 작성/삭제 가능 (익명 인증)" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Pretendard', 'ui-sans-serif', 'system-ui'] },
+          colors: {
+            brand: { 50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',300:'#6ee7b7',400:'#34d399',500:'#10b981',600:'#059669',700:'#047857',800:'#065f46',900:'#064e3b'}
+          },
+          boxShadow: { soft: '0 10px 25px -15px rgba(0,0,0,0.25)' }
+        }
+      }
+    }
+  </script>
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.4/firebase-database-compat.js"></script>
+  <style>
+    .grain-bg { background-image: radial-gradient(rgba(255,255,255,.6) 1px, transparent 1px); background-size: 8px 8px; }
+    .hero-grad { background: linear-gradient(135deg, #ecfccb 0%, #bbf7d0 35%, #a7f3d0 70%, #fef9c3 100%); }
+    .holiday-chip { background: #fee2e2; color:#991b1b; }
+    .strike { text-decoration: line-through; opacity:.65; }
+    .modal-bg { background-color: rgba(0,0,0,.4); backdrop-filter: blur(2px); }
+  </style>
+</head>
+<body class="h-full text-gray-900">
+  <!-- Hero / Branding -->
+  <div class="hero-grad grain-bg border-b border-emerald-200/60">
+    <div class="max-w-6xl mx-auto px-4 sm:px-8 py-8">
+      <div class="flex items-start sm:items-center justify-between gap-6">
+        <div class="flex items-center gap-4">
+          <img src="assets/veg-mark.svg" alt="농식품유통과" class="w-12 h-12 drop-shadow" />
+          <div>
+            <p class="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-800">
+              <span class="inline-block w-2 h-2 rounded-full bg-brand-600"></span> Dangjin City Hall
+            </p>
+            <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-brand-900">농식품유통과 스케쥴 공유</h1>
+            <p class="text-sm sm:text-base text-brand-800/80 mt-1">2025년 월별 일정 · 실시간 동기화 · 링크 받은 누구나 작성</p>
+          </div>
+        </div>
+        <div class="hidden sm:flex -space-x-2">
+          <div class="rounded-full bg-white shadow ring-1 ring-brand-300 w-9 h-9 grid place-content-center text-xl" title="채소">🥬</div>
+          <div class="rounded-full bg-white shadow ring-1 ring-brand-300 w-9 h-9 grid place-content-center text-xl" title="과일">🍎</div>
+          <div class="rounded-full bg-white shadow ring-1 ring-brand-300 w-9 h-9 grid place-content-center text-xl" title="곡물">🌾</div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 mt-6">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-brand-900 ring-1 ring-inset ring-brand-300">부서 · 농식품유통과</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-brand-900 ring-1 ring-inset ring-brand-300">도시 · 당진시청</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1 text-xs font-medium text-brand-900 ring-1 ring-inset ring-brand-300">공유용 링크 제공</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-6xl mx-auto p-4 sm:p-8">
+    <!-- Top Controls -->
+    <header class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="size-10 rounded-xl bg-brand-800 text-white grid place-content-center font-semibold">AG</div>
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold tracking-tight">팀 스케줄</h2>
+          <p class="text-brand-800/70 text-sm">실시간으로 함께 보는 월별 일정</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnShare" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium ring-1 ring-inset ring-brand-300 bg-white hover:bg-brand-50 transition" title="공유 링크 복사">🔗 공유</button>
+      </div>
+    </header>
+
+    <!-- Controls -->
+    <section class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 p-4 sm:p-6 mb-6">
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <button id="prevMonth" class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition" aria-label="이전 달">◀</button>
+          <h2 id="currentLabel" class="text-xl font-semibold min-w-[12rem]"></h2>
+          <button id="nextMonth" class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition" aria-label="다음 달">▶</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="timezoneSelect" class="rounded-xl border border-brand-200 px-3 py-2 text-sm">
+            <option value="Asia/Seoul">Asia/Seoul (KST)</option>
+            <option value="UTC">UTC</option>
+          </select>
+          <button id="todayBtn" class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition">오늘</button>
+          <button id="addBtn" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium ring-1 ring-inset bg-brand-900 text-white ring-brand-900 hover:bg-brand-800 transition">+ 일정 추가</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 mt-3 text-xs">
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800 ring-1 ring-emerald-200"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> 확정 🥬</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 font-medium text-amber-800 ring-1 ring-amber-200"><span class="w-2 h-2 rounded-full bg-amber-500"></span> 보류 🍎</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 font-medium text-sky-800 ring-1 ring-sky-200"><span class="w-2 h-2 rounded-full bg-sky-500"></span> 회의 🌾</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-50 px-2.5 py-1 font-medium text-rose-800 ring-1 ring-rose-200"><span class="w-2 h-2 rounded-full bg-rose-500"></span> 마감 🧺</span>
+        <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium ring-1 ring-rose-300 holiday-chip">공휴일/주말 표시</span>
+      </div>
+    </section>
+
+    <!-- Calendar -->
+    <section id="calendar" class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 p-4 sm:p-6 overflow-hidden">
+      <div class="grid grid-cols-7 gap-2 text-xs font-semibold text-brand-800/70 mb-2">
+        <div class="text-center text-rose-600">일</div>
+        <div class="text-center">월</div>
+        <div class="text-center">화</div>
+        <div class="text-center">수</div>
+        <div class="text-center">목</div>
+        <div class="text-center">금</div>
+        <div class="text-center text-rose-600">토</div>
+      </div>
+      <div id="grid" class="grid grid-cols-7 gap-2"></div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-brand-900/60 mt-8">
+      당진시청 농식품유통과 · Realtime Database · TailwindCSS · <span class="font-semibold">made by parks_h</span> · <a href="#" class="underline" id="openHelp">설정 가이드</a>
+    </footer>
+  </div>
+
+  <!-- Modal: Add/Edit Event -->
+  <template id="eventModalTpl">
+    <div class="fixed inset-0 modal-bg flex items-center justify-center p-4 z-40" role="dialog" aria-modal="true">
+      <div class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 w-full max-w-xl p-4 sm:p-6">
+        <div class="flex items-start justify-between">
+          <h3 class="text-lg font-semibold" id="modalTitle">일정 추가</h3>
+          <button class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition" id="closeModal">✕</button>
+        </div>
+        <form id="eventForm" class="grid gap-3 mt-4">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">날짜</span>
+              <input type="date" id="date" required class="rounded-xl border border-gray-200 px-3 py-2" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">시간</span>
+              <input type="time" id="time" class="rounded-xl border border-gray-200 px-3 py-2" />
+            </label>
+          </div>
+          <label class="grid gap-1">
+            <span class="text-sm text-gray-600">제목</span>
+            <input type="text" id="title" placeholder="예: 농산물 유통 회의" required class="rounded-xl border border-gray-200 px-3 py-2" />
+          </label>
+          <label class="grid gap-1">
+            <span class="text-sm text-gray-600">메모 (선택)</span>
+            <textarea id="notes" rows="3" class="rounded-xl border border-gray-200 px-3 py-2" placeholder="세부 내용"></textarea>
+          </label>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">중요도 (칸 강조)</span>
+              <select id="importance" class="rounded-xl border border-gray-200 px-3 py-2">
+                <option value="">보통</option>
+                <option value="soft">중요</option>
+                <option value="strong">아주 중요</option>
+              </select>
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">완료 여부</span>
+              <select id="done" class="rounded-xl border border-gray-200 px-3 py-2">
+                <option value="false">진행 중</option>
+                <option value="true">완료(삭선)</option>
+              </select>
+            </label>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">배경색</span>
+              <input type="color" id="bg" value="#ffffff" class="rounded-xl border border-gray-200 px-3 py-2 h-10" />
+            </label>
+            <label class="grid gap-1">
+              <span class="text-sm text-gray-600">글자색</span>
+              <input type="color" id="fg" value="#111827" class="rounded-xl border border-gray-200 px-3 py-2 h-10" />
+            </label>
+          </div>
+          <label class="grid gap-1">
+            <span class="text-sm text-gray-600">태그</span>
+            <select id="tag" class="rounded-xl border border-gray-200 px-3 py-2">
+              <option value="confirm" selected>확정</option>
+              <option value="pending">보류</option>
+              <option value="meeting">회의</option>
+              <option value="deadline">마감</option>
+            </select>
+          </label>
+          <div class="flex items-center justify-between mt-2">
+            <button type="button" id="deleteBtn" class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition hidden">삭제</button>
+            <div class="flex-1"></div>
+            <button class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium ring-1 ring-inset bg-brand-900 text-white ring-brand-900 hover:bg-brand-800 transition" type="submit">저장</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </template>
+
+  <!-- Modal: Day Memo -->
+  <template id="memoModalTpl">
+    <div class="fixed inset-0 modal-bg flex items-center justify-center p-4 z-40">
+      <div class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 w-full max-w-lg p-6">
+        <div class="flex items-start justify-between">
+          <h3 class="text-lg font-semibold">일일 메모</h3>
+          <button class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition" id="closeMemo">✕</button>
+        </div>
+        <p class="text-xs text-gray-500 mt-1">간단 메모를 남기면 해당 날짜 칸 상단에 스티키로 표시됩니다.</p>
+        <div class="mt-3">
+          <textarea id="memoText" rows="6" class="w-full rounded-xl border border-gray-200 px-3 py-2" placeholder="메모를 입력하세요"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 mt-4">
+          <button id="memoClear" class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition">삭제</button>
+          <button id="memoSave" class="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2 font-medium ring-1 ring-inset bg-brand-900 text-white ring-brand-900 hover:bg-brand-800 transition">저장</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Popup: Today's schedule -->
+  <template id="todayPopupTpl">
+    <div class="fixed inset-0 modal-bg flex items-center justify-center p-4 z-50">
+      <div class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 w-full max-w-lg p-0 overflow-hidden">
+        <div class="px-5 py-4 bg-brand-900 text-white flex items-center justify-between">
+          <h3 class="text-base font-semibold">오늘 스케쥴</h3>
+          <button id="tpClose" class="text-white/80 hover:text-white">✕</button>
+        </div>
+        <div class="p-5">
+          <div id="tpList" class="space-y-2 text-sm"></div>
+        </div>
+        <div class="px-5 py-4 bg-gray-50 flex items-center justify-end gap-2">
+          <button id="tpNoToday" class="rounded-xl px-3 py-2 text-sm ring-1 ring-inset ring-gray-300 bg-white hover:bg-gray-100">오늘 하루 그만보기</button>
+          <button id="tpOk" class="rounded-xl px-3 py-2 text-sm ring-1 ring-inset bg-brand-900 text-white ring-brand-900 hover:bg-brand-800">닫기</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <!-- Help -->
+  <template id="helpTpl">
+    <div class="fixed inset-0 modal-bg flex items-center justify-center p-4 z-40">
+      <div class="bg-white rounded-2xl shadow-soft ring-1 ring-black/5 w-full max-w-2xl p-6">
+        <div class="flex items-start justify-between">
+          <h3 class="text-lg font-semibold">설정 가이드 (5분 완성)</h3>
+          <button class="inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-medium ring-1 ring-inset ring-brand-200 bg-white hover:bg-brand-50 transition" id="closeHelp">✕</button>
+        </div>
+        <ol class="list-decimal pl-5 space-y-2 mt-4 text-sm leading-6">
+          <li><b>config.js 수정</b>: <code>firebaseConfig</code>, <code>HOLIDAYS</code> 확인/수정.</li>
+          <li><b>인증</b>: Firebase Console → Authentication → <b>Anonymous</b> 로그인 사용 <u>ON</u>.</li>
+          <li><b>Realtime Database 규칙</b> 예시:
+<pre class="bg-gray-900 text-gray-100 rounded-xl p-3 overflow-auto text-xs"><code>{
+  "rules": {
+    ".read": true,
+    "schedules": { ".write": "auth !== null", ".read": true },
+    "notes":     { ".write": "auth !== null", ".read": true }
+  }
+}</code></pre>
+            (링크로 들어오면 자동으로 익명 로그인되어 <b>모두 작성/삭제 가능</b>)</li>
+          <li><b>배포</b>: ZIP 업로드 또는 GitHub→Vercel 연동.</li>
+        </ol>
+      </div>
+    </div>
+  </template>
+
+  <script src="config.js"></script>
+  <script>
+    // ==== Firebase ====
+    const app = firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    // ==== State ====
+    let cursor = new Date();
+    let events = [];
+    let notes = {}; // {'YYYY-MM-DD': {text, updatedAt}}
+    let user = null;
+    let tz = 'Asia/Seoul';
+
+    // ==== Utils ====
+    const fmtYYYYMM = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const pad = (n) => String(n).padStart(2,'0');
+    const dstr = (d) => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const tagColor = (t) => ({
+      confirm: 'bg-emerald-500/15 text-emerald-800 ring-emerald-500/20',
+      pending: 'bg-amber-500/15 text-amber-800 ring-amber-500/20',
+      meeting: 'bg-sky-500/15 text-sky-800 ring-sky-500/20',
+      deadline:'bg-rose-500/15 text-rose-800 ring-rose-500/20'
+    })[t] || 'bg-gray-100 text-gray-700';
+    const iconFor = (t) => t==='meeting'?'🌾':(t==='deadline'?'🧺':(t==='pending'?'🍎':'🥬'));
+    const todayKey = dstr(new Date());
+
+    function toast(msg){
+      const el = document.createElement('div');
+      el.className = 'fixed left-1/2 -translate-x-1/2 bottom-6 z-50 bg-brand-900 text-white text-sm px-4 py-2 rounded-full shadow-lg';
+      el.textContent = msg; document.body.appendChild(el); setTimeout(()=> el.remove(), 1800);
+    }
+    function escapeHtml(str=''){ return str.replace(/[&<>"']/g, m=> ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;'}[m]) ); }
+
+    // ==== Anonymous Auth ====
+    auth.onAuthStateChanged(u => { user = u; document.getElementById('addBtn').disabled = !u; });
+    auth.signInAnonymously().catch(console.error);
+
+    // ==== Share ====
+    document.getElementById('btnShare').addEventListener('click', async () => {
+      await navigator.clipboard.writeText(location.href); toast('링크를 복사했어요!');
+    });
+
+    // ==== Calendar Build ====
+    const grid = document.getElementById('grid');
+    const label = document.getElementById('currentLabel');
+
+    function buildCalendar() {
+      grid.innerHTML = '';
+      const y = cursor.getFullYear();
+      const m = cursor.getMonth();
+      label.textContent = `${y}년 ${m+1}월`;
+
+      const first = new Date(y, m, 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(y, m+1, 0).getDate();
+      const prevDays = startDay;
+      const totalCells = Math.ceil((startDay + daysInMonth) / 7) * 7;
+
+      for (let i=0; i<totalCells; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'relative min-h-32 rounded-xl border border-brand-100 p-2 hover:bg-brand-50/60 transition';
+
+        const dateNum = i - prevDays + 1;
+        const inMonth = dateNum >=1 && dateNum <= daysInMonth;
+        const date = inMonth ? new Date(y, m, dateNum) : null;
+        const dkey = inMonth ? dstr(date) : null;
+        const wd = inMonth ? date.getDay() : null;
+
+        // header
+        const head = document.createElement('div');
+        head.className = 'flex items-start justify-between mb-1 min-h-[1.5rem]';
+        const num = document.createElement('div');
+        let numCls = 'text-xs font-semibold';
+        if (!inMonth) numCls += ' text-brand-900/20';
+        if (inMonth && (wd===0 || wd===6)) numCls += ' text-rose-600';
+        if (inMonth && HOLIDAYS[dkey]) numCls += ' text-rose-700';
+        num.className = numCls;
+        num.textContent = inMonth ? dateNum : '';
+        head.appendChild(num);
+
+        // holiday badge
+        if (inMonth && HOLIDAYS[dkey]) {
+          const badge = document.createElement('span');
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full ring-1 ring-rose-300 holiday-chip';
+          badge.textContent = HOLIDAYS[dkey];
+          head.appendChild(badge);
+          cell.classList.add('bg-rose-50');
+        } else if (inMonth && (wd===0 || wd===6)) {
+          cell.classList.add('bg-rose-50/40');
+        }
+
+        // tools
+        const tools = document.createElement('div');
+        tools.className = 'flex items-center gap-1';
+        if (inMonth) {
+          const memoBtn = document.createElement('button');
+          memoBtn.className = 'text-xs text-brand-700/60 hover:text-brand-900';
+          memoBtn.textContent = '📝';
+          memoBtn.title = '메모';
+          memoBtn.addEventListener('click', (e)=>{ e.stopPropagation(); openMemo(dkey); });
+          tools.appendChild(memoBtn);
+
+          const add = document.createElement('button');
+          add.className = 'text-xs text-brand-700/60 hover:text-brand-900';
+          add.textContent = '+';
+          add.title = '일정 추가';
+          add.addEventListener('click', (e) => { e.stopPropagation(); openEvent({date: dkey}); });
+          tools.appendChild(add);
+        }
+        head.appendChild(tools);
+        cell.appendChild(head);
+
+        // memo sticky
+        if (inMonth && notes[dkey]?.text) {
+          const sticky = document.createElement('div');
+          sticky.className = 'mb-1 text-[11px] bg-yellow-50 ring-1 ring-yellow-200 text-yellow-900 rounded-md px-2 py-1 line-clamp-3';
+          sticky.textContent = notes[dkey].text;
+          cell.appendChild(sticky);
+        }
+
+        // events list
+        const dayEvents = inMonth ? events.filter(ev => ev.date === dkey) : [];
+        const list = document.createElement('div');
+        list.className = 'space-y-1';
+        let cellHighlight = '';
+        dayEvents.forEach(ev => {
+          const item = document.createElement('button');
+          const ringClass = 'ring-1';
+          const doneCls = ev.done ? 'strike' : '';
+          const customStyle = `background:${ev.bg||'white'};color:${ev.fg||'#111827'};`;
+          item.setAttribute('style', customStyle);
+          item.className = `w-full text-left text-xs px-2 py-1 rounded-lg ${ringClass} ${tagColor(ev.tag)} ${doneCls} hover:opacity-90`;
+          item.innerHTML = `<span class="font-medium">${iconFor(ev.tag)} ${ev.time||''} ${escapeHtml(ev.title)}</span>`;
+          item.addEventListener('click', () => openEvent(ev));
+          list.appendChild(item);
+
+          if (ev.importance === 'soft') cellHighlight = 'bg-yellow-50';
+          if (ev.importance === 'strong') cellHighlight = 'bg-yellow-100';
+        });
+        if (cellHighlight) cell.classList.add(cellHighlight);
+        cell.appendChild(list);
+
+        grid.appendChild(cell);
+      }
+    }
+
+    // ==== Controls ====
+    document.getElementById('prevMonth').onclick = () => { cursor.setMonth(cursor.getMonth()-1); subscribeMonth(); };
+    document.getElementById('nextMonth').onclick = () => { cursor.setMonth(cursor.getMonth()+1); subscribeMonth(); };
+    document.getElementById('todayBtn').onclick = () => { cursor = new Date(); subscribeMonth(); };
+    document.getElementById('timezoneSelect').addEventListener('change', (e)=>{ tz = e.target.value; buildCalendar(); });
+
+    // ==== Event Modal ====
+    function openEvent(ev={}){
+      const frag = document.getElementById('eventModalTpl').content.cloneNode(true);
+      const wrap = frag.querySelector('.fixed');
+      const form = frag.getElementById('eventForm');
+      const delBtn = frag.getElementById('deleteBtn');
+      const closeBtn = frag.getElementById('closeModal');
+      const modalTitle = frag.getElementById('modalTitle');
+
+      form.date.value = ev.date || dstr(cursor);
+      form.time.value = ev.time || '';
+      form.title.value = ev.title || '';
+      form.notes.value = ev.notes || '';
+      form.tag.value = ev.tag || 'confirm';
+      form.done.value = ev.done ? 'true' : 'false';
+      form.bg.value = ev.bg || '#ffffff';
+      form.fg.value = ev.fg || '#111827';
+      form.importance.value = ev.importance || '';
+
+      modalTitle.textContent = ev.id ? '일정 수정' : '일정 추가';
+      if (ev.id) delBtn.classList.remove('hidden');
+
+      form.onsubmit = async (e)=>{
+        e.preventDefault();
+        const payload = {
+          date: form.date.value, time: form.time.value,
+          title: form.title.value.trim(), notes: form.notes.value.trim(),
+          tag: form.tag.value, updatedAt: Date.now(),
+          done: form.done.value === 'true',
+          bg: form.bg.value, fg: form.fg.value,
+          importance: form.importance.value
+        };
+        if (!payload.title) return toast('제목을 입력하세요');
+        if (!user) return toast('익명 로그인 대기 중... 새로고침 해보세요');
+
+        const monthKey = payload.date.slice(0,7);
+        if (ev.id) {
+          await db.ref(`schedules/${monthKey}/${ev.id}`).set({...ev, ...payload});
+          toast('일정을 수정했어요');
+        } else {
+          const ref = db.ref(`schedules/${monthKey}`).push();
+          await ref.set({ id: ref.key, author: user.uid, ...payload });
+          toast('일정을 추가했어요');
+        }
+        document.body.removeChild(wrap);
+      };
+
+      delBtn.onclick = async ()=>{
+        if (!ev.id) return;
+        const monthKey = (ev.date||form.date.value).slice(0,7);
+        await db.ref(`schedules/${monthKey}/${ev.id}`).remove();
+        toast('삭제했어요');
+        document.body.removeChild(wrap);
+      };
+
+      closeBtn.onclick = ()=> document.body.removeChild(wrap);
+      document.body.appendChild(wrap);
+    }
+
+    // ==== Memo Modal ====
+    function openMemo(dkey){
+      const frag = document.getElementById('memoModalTpl').content.cloneNode(true);
+      const wrap = frag.querySelector('.fixed');
+      const memoText = frag.getElementById('memoText');
+      const saveBtn = frag.getElementById('memoSave');
+      const clearBtn = frag.getElementById('memoClear');
+      const closeBtn = frag.getElementById('closeMemo');
+      memoText.value = notes[dkey]?.text || '';
+
+      saveBtn.onclick = async ()=>{
+        if (!user) return toast('익명 로그인 대기 중... 새로고침 해보세요');
+        const text = memoText.value.trim();
+        const monthKey = dkey.slice(0,7);
+        await db.ref(`notes/${monthKey}/${dkey}`).set({ text, updatedAt: Date.now(), author: user.uid });
+        toast('메모를 저장했어요');
+        document.body.removeChild(wrap);
+      };
+      clearBtn.onclick = async ()=>{
+        if (!user) return toast('익명 로그인 대기 중... 새로고침 해보세요');
+        const monthKey = dkey.slice(0,7);
+        await db.ref(`notes/${monthKey}/${dkey}`).remove();
+        toast('메모를 삭제했어요');
+        document.body.removeChild(wrap);
+      };
+      closeBtn.onclick = ()=> document.body.removeChild(wrap);
+      document.body.appendChild(wrap);
+    }
+
+    // ==== Realtime subscriptions ====
+    let monthRefEv = null, monthRefNotes = null;
+    function subscribeMonth(){
+      if (monthRefEv) monthRefEv.off();
+      if (monthRefNotes) monthRefNotes.off();
+      const key = fmtYYYYMM(cursor);
+
+      monthRefEv = db.ref(`schedules/${key}`);
+      monthRefEv.on('value', (snap)=>{
+        const obj = snap.val() || {};
+        events = Object.values(obj).sort((a,b)=> (a.date+a.time).localeCompare(b.date+b.time));
+        buildCalendar();
+        maybeShowTodayPopup();
+      });
+
+      monthRefNotes = db.ref(`notes/${key}`);
+      monthRefNotes.on('value', (snap)=>{
+        notes = snap.val() || {};
+        buildCalendar();
+      });
+
+      buildCalendar();
+      history.replaceState({}, '', `#${key}`);
+    }
+
+    // ==== Today's Popup ====
+    function maybeShowTodayPopup(){
+      const suppressKey = 'tp_suppress_' + todayKey;
+      if (localStorage.getItem(suppressKey) === '1') return;
+      // only show if current month contains today and there's at least one event today
+      const key = fmtYYYYMM(cursor);
+      if (todayKey.slice(0,7) !== key) return;
+      const todayEvents = events.filter(ev => ev.date === todayKey);
+      if (todayEvents.length === 0) return;
+
+      const frag = document.getElementById('todayPopupTpl').content.cloneNode(true);
+      const wrap = frag.querySelector('.fixed');
+      const list = frag.getElementById('tpList');
+      todayEvents.forEach(ev => {
+        const row = document.createElement('div');
+        const doneCls = ev.done ? 'strike' : '';
+        const style = `background:${ev.bg||'white'};color:${ev.fg||'#111827'};`;
+        row.className = `rounded-lg ring-1 ring-gray-200 px-3 py-2 ${doneCls}`;
+        row.setAttribute('style', style);
+        row.innerHTML = `<span class="font-medium">${iconFor(ev.tag)} ${ev.time||''} ${escapeHtml(ev.title)}</span>`;
+        list.appendChild(row);
+      });
+      wrap.querySelector('#tpClose').onclick = ()=> document.body.removeChild(wrap);
+      wrap.querySelector('#tpOk').onclick = ()=> document.body.removeChild(wrap);
+      wrap.querySelector('#tpNoToday').onclick = ()=> { localStorage.setItem(suppressKey, '1'); document.body.removeChild(wrap); };
+      document.body.appendChild(wrap);
+    }
+
+    // ==== Help ====
+    document.getElementById('openHelp').onclick = ()=>{
+      const frag = document.getElementById('helpTpl').content.cloneNode(true);
+      frag.getElementById('closeHelp').onclick = (e)=> e.currentTarget.closest('.fixed').remove();
+      document.body.appendChild(frag);
+    };
+
+    // ==== Init ====
+    (function init(){
+      const hash = location.hash.replace('#','');
+      if (/^\d{4}-\d{2}$/.test(hash)) {
+        const [yy,mm] = hash.split('-').map(Number);
+        cursor = new Date(yy, mm-1, 1);
+      }
+      subscribeMonth();
+    })();
+  </script>
+</body>
+</html>
